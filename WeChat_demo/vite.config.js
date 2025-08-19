@@ -23,10 +23,15 @@ export default defineConfig(({ command, mode }) => {
     server: {
       host: '0.0.0.0', // 允许外部访问
       port: 5173, // 指定端口
-      allowedHosts: ['loveluretech.xyz', 'www.loveluretech.xyz'], // 允许的主机
+      // 原配置（保留注释）：
+      // allowedHosts: ['loveluretech.xyz', 'www.loveluretech.xyz'], // 允许的主机
+      allowedHosts: ['localhost', '127.0.0.1', 'loveluretech.xyz', 'www.loveluretech.xyz'], // 允许的主机（本地开发加入 localhost/127.0.0.1）
       proxy: {
         '/api': {
-          target: env.VITE_API_BASE_URL || 'https://loveluretech.xyz',
+          // 原配置（保留注释）：
+          // target: env.VITE_API_BASE_URL || 'https://loveluretech.xyz',
+          // 现配置：优先使用环境变量 VITE_API_BASE_URL；否则开发环境使用本地 8000，生产使用线上
+          target: env.VITE_API_BASE_URL || (mode === 'development' ? 'http://localhost:8000' : 'https://loveluretech.xyz'),
           changeOrigin: true,
           secure: false,
           rewrite: (path) => path
