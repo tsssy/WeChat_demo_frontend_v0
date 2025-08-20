@@ -13,6 +13,11 @@ const routes = [
     component: () => import('./views/Chat.vue')
   },
   {
+    path: '/voice-test',
+    name: 'VoiceTest',
+    component: () => import('./views/VoiceTest.vue')
+  },
+  {
     path: '/card-game-test',
     name: 'CardGameTest',
     component: () => import('./views/CardGameTest.vue')

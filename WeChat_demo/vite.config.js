@@ -3,6 +3,8 @@ import { fileURLToPath, URL } from 'node:url'
 import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
+import { resolve } from 'path'
+import fs from 'fs'
 
 // https://vite.dev/config/
 export default defineConfig(({ command, mode }) => {
@@ -21,6 +23,11 @@ export default defineConfig(({ command, mode }) => {
       },
     },
     server: {
+      https: {
+        // 使用自定义证书
+        key: fs.readFileSync('.cert/key.pem'),
+        cert: fs.readFileSync('.cert/cert.pem')
+      },
       host: '0.0.0.0', // 允许外部访问
       port: 5173, // 指定端口
       // 原配置（保留注释）：

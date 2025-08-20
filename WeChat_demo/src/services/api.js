@@ -7,9 +7,13 @@ export const apiRequest = async (endpoint, options = {}) => {
   // 构建完整的API URL
   const url = endpoint.startsWith('http') ? endpoint : `${API_BASE_URL}${endpoint}`
   
+  // 检查是否为FormData请求
+  const isFormData = options.body instanceof FormData
+  
   const defaultOptions = {
     headers: {
-      'Content-Type': 'application/json',
+      // 如果是FormData，不设置Content-Type，让浏览器自动设置
+      ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
     },
   }
   
@@ -22,6 +26,11 @@ export const apiRequest = async (endpoint, options = {}) => {
     },
   }
   
+  // 如果是FormData，确保不设置Content-Type
+  if (isFormData) {
+    delete config.headers['Content-Type']
+  }
+  
   try {
     // 开发环境下输出调试信息
     if (import.meta.env.DEV) {
@@ -29,7 +38,8 @@ export const apiRequest = async (endpoint, options = {}) => {
         method: config.method || 'GET', 
         url, 
         headers: config.headers, 
-        body: config.body 
+        body: options.body instanceof FormData ? 'FormData' : options.body,
+        isFormData
       })
     }
     
@@ -114,6 +124,80 @@ export const aiAPI = {
   }
 }
 
+// 语音交互API方法
+export const voiceAPI = {
+  // 语音转文字
+  async transcribeAudio(audioBlob, userId, fileName = 'recording.webm') {
+    const formData = new FormData()
+    
+    // 确保文件名有正确的扩展名
+    if (!fileName.includes('.')) {
+      const mimeType = audioBlob.type
+      if (mimeType.includes('webm')) fileName += '.webm'
+      else if (mimeType.includes('mp4')) fileName += '.mp4'
+      else if (mimeType.includes('ogg')) fileName += '.ogg'
+      else if (mimeType.includes('wav')) fileName += '.wav'
+      else fileName += '.webm'
+    }
+    
+    formData.append('audio_file', audioBlob, fileName)
+    formData.append('user_id', userId)
+    
+    console.log('📤 [VoiceAPI] 转写音频文件:', {
+      fileName,
+      mimeType: audioBlob.type,
+      blobSize: audioBlob.size,
+      userId
+    })
+    
+    return await apiRequest('/v1/voice/transcribe', {
+      method: 'POST',
+      headers: {}, // 不设置Content-Type，让浏览器自动设置multipart/form-data
+      body: formData
+    })
+  },
+  
+  // 语音聊天（推荐使用）
+  async voiceChat(audioBlob, userId, gender = 'neutral', fileName = 'recording.webm') {
+    const formData = new FormData()
+    
+    // 确保文件名有正确的扩展名
+    if (!fileName.includes('.')) {
+      const mimeType = audioBlob.type
+      if (mimeType.includes('webm')) fileName += '.webm'
+      else if (mimeType.includes('mp4')) fileName += '.mp4'
+      else if (mimeType.includes('ogg')) fileName += '.ogg'
+      else if (mimeType.includes('wav')) fileName += '.wav'
+      else fileName += '.webm'
+    }
+    
+    formData.append('audio_file', audioBlob, fileName)
+    formData.append('user_id', userId)
+    formData.append('gender', gender)
+    
+    console.log('📤 [VoiceAPI] 发送音频文件:', {
+      fileName,
+      mimeType: audioBlob.type,
+      blobSize: audioBlob.size,
+      userId,
+      gender
+    })
+    
+    return await apiRequest('/v1/voice/chat', {
+      method: 'POST',
+      headers: {}, // 不设置Content-Type，让浏览器自动设置multipart/form-data
+      body: formData
+    })
+  },
+  
+  // 语音服务健康检查
+  async checkHealth() {
+    return await apiRequest('/v1/voice/health', {
+      method: 'GET'
+    })
+  }
+}
+
 // 抽卡游戏API方法
 export const cardGameAPI = {
   // 开始性格测试
@@ -164,5 +248,6 @@ export const cardGameAPI = {
 export default {
   userAPI,
   aiAPI,
+  voiceAPI,
   cardGameAPI
 } 

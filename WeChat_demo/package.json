@@ -5,10 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:https": "vite --https",
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint . --fix",
-    "format": "prettier --write src/"
+    "format": "prettier --write src/",
+    "setup:https": "chmod +x generate-https-cert.sh && ./generate-https-cert.sh",
+    "check:https": "node check-https-setup.js"
   },
   "dependencies": {
     "pinia": "^3.0.3",

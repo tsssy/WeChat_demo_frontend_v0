@@ -1,5 +1,12 @@
 <template>
   <div class="chat-container">
+    <!-- 顶部导航栏 -->
+    <div class="top-nav">
+      <button @click="goToVoiceTest" class="voice-test-btn">
+        🎤 语音测试
+      </button>
+    </div>
+    
     <!-- 聊天历史区域 -->
     <div class="chat-history" ref="chatHistoryRef">
       <!-- 加载状态 -->
@@ -33,6 +40,18 @@
           AI正在思考中...
         </div>
       </div>
+    </div>
+    
+    <!-- 语音输入区域 -->
+    <div class="voice-input-area">
+      <VoiceInput
+        :userId="currentUser?.user_id"
+        :gender="getGenderString(currentUser?.gender)"
+        :disabled="isAiTyping"
+        @transcription-complete="handleTranscriptionComplete"
+        @voice-chat-complete="handleVoiceChatComplete"
+        @error="handleVoiceError"
+      />
     </div>
     
     <!-- 输入区域 -->
@@ -78,6 +97,7 @@ import { ref, onMounted, nextTick, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { aiAPI, userAPI } from '@/services/api'
+import VoiceInput from '@/components/VoiceInput.vue'
 
 // 路由和状态管理
 const router = useRouter()
@@ -98,6 +118,27 @@ const currentUser = userStore.getUser
 if (!currentUser) {
   // 如果没有用户信息，跳转回首页
   router.push('/')
+}
+
+// 转换性别值为字符串
+const getGenderString = (gender) => {
+  if (!gender) return 'neutral'
+  
+  // 如果是数字，转换为对应的字符串
+  if (typeof gender === 'number') {
+    switch (gender) {
+      case 1: return 'male'
+      case 2: return 'female'
+      default: return 'neutral'
+    }
+  }
+  
+  // 如果是字符串，直接返回
+  if (typeof gender === 'string') {
+    return gender
+  }
+  
+  return 'neutral'
 }
 
 // 格式化时间显示
@@ -316,6 +357,78 @@ const sendMessage = async () => {
   await sendAIMessage(message, true)
 }
 
+// 处理语音转写完成事件
+const handleTranscriptionComplete = (data) => {
+  console.log('🎤 语音转写完成:', data)
+  
+  // 将转写的文字添加到聊天历史
+  if (data.transcribedText) {
+    const userMessage = {
+      content: data.transcribedText,
+      timestamp: new Date().toISOString(),
+      senderId: currentUser.user_id,
+      displayName: 'I',
+      isUser: true
+    }
+    chatHistory.value.push(userMessage)
+    scrollToBottom()
+  }
+}
+
+// 处理语音聊天完成事件
+const handleVoiceChatComplete = (data) => {
+  console.log('🎤 语音聊天完成:', data)
+  
+  // 如果有AI回复，添加到聊天历史
+  if (data.ai_response) {
+    const aiMessage = {
+      content: data.ai_response,
+      timestamp: new Date().toISOString(),
+      senderId: 999, // AI用户ID
+      displayName: 'AI Assistant',
+      isUser: false
+    }
+    chatHistory.value.push(aiMessage)
+    
+    // 检查是否有总结
+    if (data.summary && data.summary.trim()) {
+      console.log('📋 收到语音对话总结:', data.summary)
+      
+      // 添加总结消息
+      const summaryMessage = {
+        content: data.summary,
+        timestamp: new Date().toISOString(),
+        senderId: 999, // AI用户ID
+        displayName: 'AI Assistant',
+        isUser: false
+      }
+      chatHistory.value.push(summaryMessage)
+      
+      // 保存总结到后端
+      const fullSummaryContent = data.ai_response + '\n\n' + data.summary
+      saveSummaryToBackend(fullSummaryContent)
+      
+      // 显示总结弹窗
+      const fullSummaryForModal = data.ai_response + '\n\n' + data.summary
+      summaryText.value = fullSummaryForModal
+      showSummary.value = true
+    }
+    
+    scrollToBottom()
+  }
+}
+
+// 处理语音输入错误
+const handleVoiceError = (error) => {
+  console.error('🎤 语音输入错误:', error)
+  showError('语音输入失败: ' + (error.message || '未知错误'))
+}
+
+// 导航到语音测试页面
+const goToVoiceTest = () => {
+  router.push('/voice-test')
+}
+
 // 关闭总结弹窗
 const closeSummary = () => {
   showSummary.value = false
@@ -343,11 +456,44 @@ onMounted(() => {
   position: relative;
 }
 
+/* 顶部导航栏 */
+.top-nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  background: rgba(255, 255, 255, 0.95);
+  padding: 10px 20px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  z-index: 200;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.voice-test-btn {
+  padding: 8px 16px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border: none;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
+}
+
+.voice-test-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+}
+
 .chat-history {
   flex: 1;
   overflow-y: auto;
   padding: 20px;
-  padding-bottom: 100px;
+  padding-top: 80px; /* 为顶部导航栏留出空间 */
+  padding-bottom: 160px; /* 增加底部间距，为语音输入区域留出空间 */
   box-sizing: border-box;
 }
 
@@ -473,6 +619,17 @@ onMounted(() => {
   }
 }
 
+/* 语音输入区域 */
+.voice-input-area {
+  position: fixed;
+  bottom: 80px; /* 位于文字输入区域上方 */
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  z-index: 100;
+}
+
 .input-area {
   position: fixed;
   bottom: 0;
@@ -535,7 +692,7 @@ onMounted(() => {
 
 .error-toast {
   position: fixed;
-  top: 20px;
+  top: 80px; /* 调整位置，避免被顶部导航栏遮挡 */
   left: 50%;
   transform: translateX(-50%);
   background: #f44336;
@@ -637,5 +794,26 @@ onMounted(() => {
 
 .chat-history::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.5);
+}
+
+/* 移动端适配 */
+@media (max-width: 768px) {
+  .chat-history {
+    padding-top: 70px; /* 移动端调整顶部间距 */
+    padding-bottom: 180px; /* 移动端增加更多底部间距 */
+  }
+  
+  .voice-input-area {
+    bottom: 90px; /* 移动端调整语音输入区域位置 */
+  }
+  
+  .top-nav {
+    padding: 8px 15px;
+  }
+  
+  .voice-test-btn {
+    padding: 6px 12px;
+    font-size: 13px;
+  }
 }
 </style> 
